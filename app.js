@@ -64,6 +64,8 @@
   };
 
   var SALA = "reveillon-2027-chacara-x7k2";
+  // Subir este número descarta os preços editados à mão e volta aos do app.
+  var PRECOS_VER = 2;
   var PESSOAS_BASE = 25;
   /* ===================================================================== */
 
@@ -194,7 +196,7 @@
 
   // ---- estado ----
   var marked = {}, precos = {}, pessoas = PESSOAS_BASE;
-  var ref = null, pending = false, timer = null;
+  var ref = null, pending = false, timer = null, migrou = false;
 
   function fator() { return pessoas / PESSOAS_BASE; }
 
@@ -228,8 +230,10 @@
     try {
       var m = localStorage.getItem("reveillon-marcados");
       if (m) marked = JSON.parse(m) || {};
+      var pv = parseInt(localStorage.getItem("reveillon-precos-ver"), 10);
       var p = localStorage.getItem("reveillon-precos");
-      if (p) precos = JSON.parse(p) || {};
+      if (p && pv === PRECOS_VER) precos = JSON.parse(p) || {};
+      else precos = {};
       var n = parseInt(localStorage.getItem("reveillon-pessoas"), 10);
       if (n >= 1 && n <= 200) pessoas = n;
     } catch (e) {}
@@ -238,11 +242,12 @@
     try {
       localStorage.setItem("reveillon-marcados", JSON.stringify(marked));
       localStorage.setItem("reveillon-precos", JSON.stringify(precos));
+      localStorage.setItem("reveillon-precos-ver", String(PRECOS_VER));
       localStorage.setItem("reveillon-pessoas", String(pessoas));
     } catch (e) {}
   }
 
-  document.getElementById("versao").textContent = "Atualizado em 07/12 20:51";
+  document.getElementById("versao").textContent = "Atualizado em 07/12 20:54";
   var stateEl = document.getElementById("state");
   function setState(msg) { stateEl.textContent = msg; }
 
@@ -254,7 +259,7 @@
     timer = setTimeout(function () {
       timer = null;
       pending = false;
-      ref.set({ marcados: marked, precos: precos, pessoas: pessoas, em: Date.now() }).then(function () {
+      ref.set({ marcados: marked, precos: precos, pessoas: pessoas, precosVer: PRECOS_VER, em: Date.now() }).then(function () {
         setState("Sincronizado. O que um mudar aparece para o outro na hora.");
       })["catch"](function () {
         setState("Não consegui salvar agora. Está guardado neste aparelho e sobe quando a internet voltar.");
@@ -579,6 +584,23 @@
       Object.keys(data.marcados).forEach(function (k) { if (byId[k] && data.marcados[k]) cm[k] = true; });
       marked = cm;
     } else { marked = {}; }
+    if (!migrou) {
+      migrou = true;
+      if (data.precosVer !== PRECOS_VER) {
+        precos = {};
+        if (data.marcados && typeof data.marcados === "object") {
+          var m0 = {};
+          Object.keys(data.marcados).forEach(function (k) { if (byId[k] && data.marcados[k]) m0[k] = true; });
+          marked = m0;
+        }
+        var n0 = data.pessoas;
+        if (typeof n0 === "number" && isFinite(n0) && n0 >= 1 && n0 <= 200) pessoas = Math.round(n0);
+        writeLocal();
+        paint();
+        save();
+        return;
+      }
+    }
     if (data.precos && typeof data.precos === "object") {
       var cp = {};
       Object.keys(data.precos).forEach(function (k) {
